@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier BPMN</title>
+  <meta name="description" content="Modélisez vos processus BPMN, simulez-les avec des jetons et vérifiez qu’ils sont complets : début, fin, aucune tâche dans le vide, couverture à 100 %.">
+  <link rel="stylesheet" href="https://unpkg.com/bpmn-js@17.11.1/dist/assets/diagram-js.css">
+  <link rel="stylesheet" href="https://unpkg.com/bpmn-js@17.11.1/dist/assets/bpmn-js.css">
+  <link rel="stylesheet" href="https://unpkg.com/bpmn-js@17.11.1/dist/assets/bpmn-font/css/bpmn-embedded.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/bpmn-js@17.11.1/dist/bpmn-modeler.production.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◆</span> Atelier <strong>BPMN</strong></div>
+    <div class="actions">
+      <button id="btn-new" title="Nouveau diagramme">Nouveau</button>
+      <select id="sel-example" title="Charger un exemple">
+        <option value="">Exemples…</option>
+      </select>
+      <button id="btn-open" title="Ouvrir un fichier .bpmn">Ouvrir</button>
+      <input id="file-input" type="file" accept=".bpmn,.xml,text/xml" hidden>
+      <button id="btn-save" title="Télécharger le fichier .bpmn">Enregistrer</button>
+      <button id="btn-svg" title="Exporter une image SVG">SVG</button>
+    </div>
+    <div class="mode">
+      <span id="live-status" class="pill">…</span>
+      <button id="btn-sim" class="primary">▶ Simuler</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="canvas-wrap">
+      <div id="canvas"></div>
+      <div id="sim-banner">Mode simulation : cliquez <b>▶</b> sur un début pour lancer un jeton. Choisissez la branche à chaque décision.</div>
+      <div id="load-error" hidden>
+        <p><b>Impossible de charger l’éditeur BPMN.</b></p>
+        <p>La bibliothèque bpmn-js est chargée depuis unpkg.com : vérifiez votre connexion internet puis rechargez la page.</p>
+      </div>
+    </div>
+
+    <aside id="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="validation" class="active">Validation <span id="badge-errors" class="badge"></span></button>
+        <button role="tab" data-tab="scenarios">Scénarios <span id="badge-scen" class="badge neutral"></span></button>
+        <button role="tab" data-tab="sim">Simulation</button>
+      </nav>
+
+      <section id="tab-validation" class="tab active">
+        <div id="status-card" class="card"></div>
+
+        <div class="card">
+          <h3>Couverture</h3>
+          <div class="meter-row"><span>Éléments</span><div class="meter"><i id="cov-nodes-bar"></i></div><b id="cov-nodes">–</b></div>
+          <div class="meter-row"><span>Flux</span><div class="meter"><i id="cov-flows-bar"></i></div><b id="cov-flows">–</b></div>
+          <p class="muted small">Part des éléments exécutés dans au moins un scénario qui va d’un début jusqu’à une fin.</p>
+          <label class="check"><input type="checkbox" id="chk-overlay" checked> Afficher les problèmes sur le diagramme</label>
+          <label class="check"><input type="checkbox" id="chk-coverage"> Colorer la couverture (vert = couvert, rouge = jamais exécuté)</label>
+        </div>
+
+        <div class="card">
+          <h3>Critères</h3>
+          <ul id="checklist" class="checklist"></ul>
+        </div>
+
+        <div class="card">
+          <div class="issues-head">
+            <h3>Problèmes</h3>
+            <div class="filters">
+              <button class="filter on" data-sev="error">Erreurs <span id="n-error">0</span></button>
+              <button class="filter on" data-sev="warning">Avert. <span id="n-warning">0</span></button>
+              <button class="filter" data-sev="info">Conseils <span id="n-info">0</span></button>
+            </div>
+          </div>
+          <ul id="issues" class="issues"></ul>
+        </div>
+      </section>
+
+      <section id="tab-scenarios" class="tab">
+        <div class="card">
+          <p id="scen-summary"></p>
+          <label class="check"><input type="checkbox" id="chk-essential" checked> Uniquement le jeu minimal couvrant tout</label>
+          <button id="btn-csv" class="small-btn">Exporter le plan de test (CSV)</button>
+        </div>
+        <ol id="scenarios" class="scenarios"></ol>
+      </section>
+
+      <section id="tab-sim" class="tab">
+        <div class="card">
+          <div class="sim-head">
+            <span id="sim-status">Simulation arrêtée.</span>
+          </div>
+          <div class="sim-controls">
+            <button id="btn-sim2" class="primary">▶ Démarrer</button>
+            <button id="btn-pause" disabled>⏸ Pause</button>
+            <button id="btn-reset" disabled title="Retire tous les jetons">↺ Réinitialiser</button>
+          </div>
+          <label class="speed">Vitesse <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"> <span id="speed-val">×1</span></label>
+          <h3>Couverture de vos essais</h3>
+          <div class="meter-row"><span>Visités</span><div class="meter"><i id="sim-cov-bar"></i></div><b id="sim-cov">–</b></div>
+          <p class="muted small">Cumulée sur toutes vos exécutions. Les éléments visités sont colorés en vert.</p>
+          <button id="btn-reset-cov" class="small-btn">Effacer la couverture</button>
+        </div>
+        <div class="card">
+          <h3>Journal</h3>
+          <ol id="sim-log" class="log"></ol>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
